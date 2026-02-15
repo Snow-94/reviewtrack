@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="description" content="ReviewTrack - Track your scientific review article progress">
+    <title>ReviewTrack - Academic Writing Progress Tracker</title>
+    <link rel="manifest" href="data:application/json,{%22name%22:%22ReviewTrack%22,%22short_name%22:%22ReviewTrack%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22theme_color%22:%22%231a1a2e%22,%22background_color%22:%22%231a1a2e%22}">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0f0f1e;
+            --bg-secondary: #1a1a2e;
+            --bg-tertiary: #252541;
+            --accent-primary: #6c63ff;
+            --accent-secondary: #4ecdc4;
+            --accent-gold: #ffd700;
+            --text-primary: #e8e8f0;
+            --text-secondary: #a8a8c0;
+            --text-muted: #6e6e8f;
+            --success: #4ecdc4;
+            --warning: #ff6b6b;
+            --border: rgba(255, 255, 255, 0.1);
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        body.light-mode {
+            --bg-primary: #f8f9fa;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e9ecef;
+            --accent-primary: #5a52d5;
+            --accent-secondary: #2ec4bc;
+            --accent-gold: #f39c12;
+            --text-primary: #1a1a2e;
+            --text-secondary: #495057;
+            --text-muted: #6c757d;
+            --border: rgba(0, 0, 0, 0.1);
+            --shadow: rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Crimson Pro', serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .app-container {
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Header */
+        .app-header {
+            background: var(--bg-secondary);
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            animation: slideDown 0.5s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo-icon {
+            font-size: 1.75rem;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .logo-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 1.25rem;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.95);
+        }
+
+        .icon-btn:hover {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+        }
+
+        /* Navigation */
+        .nav-tabs {
+            display: flex;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 73px;
+            z-index: 99;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+
+        .nav-tabs::-webkit-scrollbar {
+            display: none;
+        }
+
+        .nav-tab {
+            flex: 1;
+            min-width: 80px;
+            padding: 1rem;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+            font-family: 'IBM Plex Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .nav-tab.active {
+            color: var(--accent-primary);
+            border-bottom-color: var(--accent-primary);
+        }
+
+        /* Content */
+        .content {
+            flex: 1;
+            padding: 1.5rem;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 12px var(--shadow);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--shadow);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            font-family: 'IBM Plex Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-input,
+        .form-textarea,
+        .form-select {
+            width: 100%;
+            padding: 0.875rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-family: 'Crimson Pro', serif;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus,
+        .form-textarea:focus,
+        .form-select:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.1);
+        }
+
+        .form-textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 1rem 1.5rem;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'IBM Plex Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            justify-content: center;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        /* Progress Bars */
+        .progress-container {
+            margin-bottom: 1.5rem;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-label {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .progress-value {
+            font-size: 0.875rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+        }
+
+        .progress-bar-container {
+            height: 12px;
+            background: var(--bg-tertiary);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            border-radius: 20px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:active {
+            transform: scale(0.98);
+        }
+
+        .stat-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: 'IBM Plex Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Tasks */
+        .task-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .task-item.completed {
+            opacity: 0.6;
+        }
+
+        .task-checkbox {
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+        }
+
+        .task-checkbox.checked {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .task-content {
+            flex: 1;
+        }
+
+        .task-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-top: 0.5rem;
+        }
+
+        .task-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+        }
+
+        .badge-high {
+            background: rgba(255, 107, 107, 0.2);
+            color: var(--warning);
+        }
+
+        .badge-medium {
+            background: rgba(255, 215, 0, 0.2);
+            color: var(--accent-gold);
+        }
+
+        .badge-low {
+            background: rgba(78, 205, 196, 0.2);
+            color: var(--success);
+        }
+
+        /* Achievements */
+        .achievement-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .achievement-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .achievement-card.unlocked {
+            border-color: var(--accent-gold);
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(108, 99, 255, 0.1));
+        }
+
+        .achievement-card.unlocked::before {
+            content: '✓';
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            color: var(--accent-gold);
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .achievement-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            filter: grayscale(100%);
+            opacity: 0.5;
+            transition: all 0.3s ease;
+        }
+
+        .achievement-card.unlocked .achievement-icon {
+            filter: grayscale(0%);
+            opacity: 1;
+            animation: bounce 0.6s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .achievement-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .achievement-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Level Badge */
+        .level-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: white;
+            padding: 0.75rem 1.25rem;
+            border-radius: 20px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 700;
+            font-size: 1.125rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 250px;
+            margin-top: 1rem;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 3rem 2rem;
+        }
+
+        .empty-icon {
+            font-size: 4rem;
+            opacity: 0.3;
+            margin-bottom: 1rem;
+        }
+
+        .empty-text {
+            font-size: 1.125rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            max-width: 400px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: color 0.3s ease;
+        }
+
+        .modal-close:hover {
+            color: var(--text-primary);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        /* Timeline */
+        .timeline-item {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .timeline-item:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 40px;
+            bottom: -20px;
+            width: 2px;
+            background: var(--border);
+        }
+
+        .timeline-dot {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            z-index: 1;
+        }
+
+        .timeline-content {
+            flex: 1;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+
+        .timeline-date {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: 'IBM Plex Mono', monospace;
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .timeline-desc {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* Floating Action Button */
+        .fab {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(108, 99, 255, 0.4);
+            transition: all 0.3s ease;
+            z-index: 99;
+        }
+
+        .fab:active {
+            transform: scale(0.9);
+        }
+
+        /* Animations */
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 360px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .achievement-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--bg-tertiary);
+            border-top-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            box-shadow: 0 8px 24px var(--shadow);
+            z-index: 1001;
+            animation: slideDown 0.3s ease;
+            max-width: 90%;
+        }
+
+        .notification.success {
+            border-left: 4px solid var(--success);
+        }
+
+        .notification.warning {
+            border-left: 4px solid var(--warning);
+        }
+
+        /* Input with Icon */
+        .input-group {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        .input-group .form-input {
+            padding-left: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Storage Helper
+        const storage = {
+            get: (key, defaultValue = null) => {
+                try {
+                    const item = localStorage.getItem(key);
+                    return item ? JSON.parse(item) : defaultValue;
+                } catch {
+                    return defaultValue;
+                }
+            },
+            set: (key, value) => {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (error) {
+                    console.error('Storage error:', error);
+                }
+            }
+        };
+
+        // Main App Component
+        function App() {
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [darkMode, setDarkMode] = useState(storage.get('darkMode', true));
+            const [project, setProject] = useState(storage.get('project', null));
+            const [dailyLogs, setDailyLogs] = useState(storage.get('dailyLogs', []));
+            const [tasks, setTasks] = useState(storage.get('tasks', []));
+            const [achievements, setAchievements] = useState(storage.get('achievements', [
+                { id: 'first_section', title: 'First Section', desc: 'Complete first section', icon: '📝', unlocked: false },
+                { id: 'streak_3', title: '3-Day Streak', desc: 'Write 3 days in a row', icon: '🔥', unlocked: false },
+                { id: 'streak_7', title: '7-Day Streak', desc: 'Write 7 days in a row', icon: '🌟', unlocked: false },
+                { id: 'halfway', title: 'Halfway There', desc: 'Reach 50% completion', icon: '🎯', unlocked: false },
+                { id: 'word_milestone', title: 'Wordsmith', desc: 'Write 1000+ words in a day', icon: '✍️', unlocked: false },
+                { id: 'task_master', title: 'Task Master', desc: 'Complete 10 tasks', icon: '✅', unlocked: false },
+            ]));
+            const [xp, setXp] = useState(storage.get('xp', 0));
+            const [showModal, setShowModal] = useState(null);
+            const [notification, setNotification] = useState(null);
+
+            useEffect(() => {
+                document.body.className = darkMode ? '' : 'light-mode';
+                storage.set('darkMode', darkMode);
+            }, [darkMode]);
+
+            useEffect(() => {
+                storage.set('project', project);
+            }, [project]);
+
+            useEffect(() => {
+                storage.set('dailyLogs', dailyLogs);
+            }, [dailyLogs]);
+
+            useEffect(() => {
+                storage.set('tasks', tasks);
+            }, [tasks]);
+
+            useEffect(() => {
+                storage.set('achievements', achievements);
+            }, [achievements]);
+
+            useEffect(() => {
+                storage.set('xp', xp);
+            }, [xp]);
+
+            const showNotification = (message, type = 'success') => {
+                setNotification({ message, type });
+                setTimeout(() => setNotification(null), 3000);
+            };
+
+            const addXP = (points, reason) => {
+                setXp(prev => prev + points);
+                showNotification(`+${points} XP: ${reason}`, 'success');
+            };
+
+            const unlockAchievement = (id) => {
+                setAchievements(prev => {
+                    const achievement = prev.find(a => a.id === id);
+                    if (achievement && !achievement.unlocked) {
+                        showNotification(`Achievement Unlocked: ${achievement.title}! 🎉`, 'success');
+                        addXP(100, 'Achievement Unlocked');
+                        return prev.map(a => a.id === id ? { ...a, unlocked: true } : a);
+                    }
+                    return prev;
+                });
+            };
+
+            const checkAchievements = () => {
+                if (!project) return;
+
+                const completedSections = dailyLogs.reduce((sum, log) => sum + log.sectionsCompleted, 0);
+                if (completedSections >= 1) unlockAchievement('first_section');
+                
+                const progress = ((project.completedSections / project.totalSections) * 100);
+                if (progress >= 50) unlockAchievement('halfway');
+
+                const completedTasks = tasks.filter(t => t.completed).length;
+                if (completedTasks >= 10) unlockAchievement('task_master');
+
+                // Check streaks
+                const today = new Date().toDateString();
+                const sortedLogs = [...dailyLogs].sort((a, b) => new Date(b.date) - new Date(a.date));
+                let streak = 0;
+                let checkDate = new Date();
+                
+                for (let log of sortedLogs) {
+                    const logDate = new Date(log.date).toDateString();
+                    if (logDate === checkDate.toDateString()) {
+                        streak++;
+                        checkDate.setDate(checkDate.getDate() - 1);
+                    } else {
+                        break;
+                    }
+                }
+
+                if (streak >= 3) unlockAchievement('streak_3');
+                if (streak >= 7) unlockAchievement('streak_7');
+
+                // Check word milestone
+                const hasWordMilestone = dailyLogs.some(log => log.wordsWritten >= 1000);
+                if (hasWordMilestone) unlockAchievement('word_milestone');
+            };
+
+            useEffect(() => {
+                checkAchievements();
+            }, [dailyLogs, tasks, project]);
+
+            const level = Math.floor(xp / 500) + 1;
+
+            return (
+                <div className="app-container">
+                    <Header 
+                        darkMode={darkMode} 
+                        setDarkMode={setDarkMode}
+                        level={level}
+                        xp={xp}
+                    />
+                    
+                    <Navigation activeTab={activeTab} setActiveTab={setActiveTab} />
+                    
+                    <div className="content">
+                        {activeTab === 'dashboard' && (
+                            <Dashboard 
+                                project={project}
+                                setProject={setProject}
+                                dailyLogs={dailyLogs}
+                                tasks={tasks}
+                                setShowModal={setShowModal}
+                                xp={xp}
+                                level={level}
+                            />
+                        )}
+                        
+                        {activeTab === 'daily' && (
+                            <DailyTracker 
+                                project={project}
+                                dailyLogs={dailyLogs}
+                                setDailyLogs={setDailyLogs}
+                                addXP={addXP}
+                                showNotification={showNotification}
+                            />
+                        )}
+                        
+                        {activeTab === 'tasks' && (
+                            <TaskManager 
+                                tasks={tasks}
+                                setTasks={setTasks}
+                                addXP={addXP}
+                                showNotification={showNotification}
+                            />
+                        )}
+                        
+                        {activeTab === 'analytics' && (
+                            <Analytics 
+                                project={project}
+                                dailyLogs={dailyLogs}
+                                tasks={tasks}
+                            />
+                        )}
+                        
+                        {activeTab === 'achievements' && (
+                            <Achievements 
+                                achievements={achievements}
+                                level={level}
+                                xp={xp}
+                            />
+                        )}
+                    </div>
+
+                    {showModal && (
+                        <Modal 
+                            type={showModal}
+                            onClose={() => setShowModal(null)}
+                            project={project}
+                            setProject={setProject}
+                            showNotification={showNotification}
+                        />
+                    )}
+
+                    {notification && (
+                        <div className={`notification ${notification.type}`}>
+                            {notification.message}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Header Component
+        function Header({ darkMode, setDarkMode, level, xp }) {
+            const xpInLevel = xp % 500;
+            const xpProgress = (xpInLevel / 500) * 100;
+
+            return (
+                <header className="app-header">
+                    <div className="header-content">
+                        <div className="logo">
+                            <span className="logo-icon">📊</span>
+                            <span className="logo-text">ReviewTrack</span>
+                        </div>
+                        <div className="header-actions">
+                            <div className="level-badge" style={{ fontSize: '0.875rem', padding: '0.5rem 1rem' }}>
+                                <span>LVL {level}</span>
+                                <span style={{ opacity: 0.7 }}>{xpInLevel}/500 XP</span>
+                            </div>
+                            <button 
+                                className="icon-btn"
+                                onClick={() => setDarkMode(!darkMode)}
+                            >
+                                {darkMode ? '☀️' : '🌙'}
+                            </button>
+                        </div>
+                    </div>
+                    <div className="progress-bar-container" style={{ marginTop: '0.75rem', height: '4px' }}>
+                        <div className="progress-bar" style={{ width: `${xpProgress}%` }}></div>
+                    </div>
+                </header>
+            );
+        }
+
+        // Navigation Component
+        function Navigation({ activeTab, setActiveTab }) {
+            const tabs = [
+                { id: 'dashboard', label: 'Home', icon: '🏠' },
+                { id: 'daily', label: 'Daily', icon: '📝' },
+                { id: 'tasks', label: 'Tasks', icon: '✓' },
+                { id: 'analytics', label: 'Stats', icon: '📊' },
+                { id: 'achievements', label: 'Awards', icon: '🏆' },
+            ];
+
+            return (
+                <nav className="nav-tabs">
+                    {tabs.map(tab => (
+                        <button
+                            key={tab.id}
+                            className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+                            onClick={() => setActiveTab(tab.id)}
+                        >
+                            <span style={{ marginRight: '0.25rem' }}>{tab.icon}</span>
+                            {tab.label}
+                        </button>
+                    ))}
+                </nav>
+            );
+        }
+
+        // Dashboard Component
+        function Dashboard({ project, setProject, dailyLogs, tasks, setShowModal, xp, level }) {
+            if (!project) {
+                return (
+                    <div className="empty-state">
+                        <div className="empty-icon">📚</div>
+                        <div className="empty-text">Ready to track your review article?</div>
+                        <button 
+                            className="btn btn-primary"
+                            onClick={() => setShowModal('setup')}
+                        >
+                            + Create New Project
+                        </button>
+                    </div>
+                );
+            }
+
+            const totalWords = dailyLogs.reduce((sum, log) => sum + log.wordsWritten, 0);
+            const completedTasks = tasks.filter(t => t.completed).length;
+            const daysRemaining = Math.ceil((new Date(project.targetDate) - new Date()) / (1000 * 60 * 60 * 24));
+            const sectionsProgress = (project.completedSections / project.totalSections) * 100;
+            const subsectionsProgress = (project.completedSubsections / project.totalSubsections) * 100;
+            const wordsProgress = (totalWords / project.wordGoal) * 100;
+
+            // Calculate streak
+            const sortedLogs = [...dailyLogs].sort((a, b) => new Date(b.date) - new Date(a.date));
+            let streak = 0;
+            let checkDate = new Date();
+            
+            for (let log of sortedLogs) {
+                const logDate = new Date(log.date).toDateString();
+                if (logDate === checkDate.toDateString()) {
+                    streak++;
+                    checkDate.setDate(checkDate.getDate() - 1);
+                } else {
+                    break;
+                }
+            }
+
+            return (
+                <div>
+                    <div className="card">
+                        <div className="card-header">
+                            <h2 className="card-title">{project.title}</h2>
+                            <button 
+                                className="icon-btn"
+                                onClick={() => setShowModal('setup')}
+                            >
+                                ⚙️
+                            </button>
+                        </div>
+                        
+                        <div className="stats-grid">
+                            <div className="stat-card">
+                                <div className="stat-icon">📅</div>
+                                <div className="stat-value">{daysRemaining}</div>
+                                <div className="stat-label">Days Left</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">🔥</div>
+                                <div className="stat-value">{streak}</div>
+                                <div className="stat-label">Day Streak</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">📊</div>
+                                <div className="stat-value">{level}</div>
+                                <div className="stat-label">Level</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">⭐</div>
+                                <div className="stat-value">{xp}</div>
+                                <div className="stat-label">Total XP</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="card">
+                        <h3 className="card-title">Progress Overview</h3>
+                        
+                        <div className="progress-container">
+                            <div className="progress-header">
+                                <span className="progress-label">Sections</span>
+                                <span className="progress-value">
+                                    {project.completedSections} / {project.totalSections}
+                                </span>
+                            </div>
+                            <div className="progress-bar-container">
+                                <div className="progress-bar" style={{ width: `${sectionsProgress}%` }}></div>
+                            </div>
+                        </div>
+
+                        <div className="progress-container">
+                            <div className="progress-header">
+                                <span className="progress-label">Subsections</span>
+                                <span className="progress-value">
+                                    {project.completedSubsections} / {project.totalSubsections}
+                                </span>
+                            </div>
+                            <div className="progress-bar-container">
+                                <div className="progress-bar" style={{ width: `${subsectionsProgress}%` }}></div>
+                            </div>
+                        </div>
+
+                        <div className="progress-container">
+                            <div className="progress-header">
+                                <span className="progress-label">Word Count</span>
+                                <span className="progress-value">
+                                    {totalWords.toLocaleString()} / {project.wordGoal.toLocaleString()}
+                                </span>
+                            </div>
+                            <div className="progress-bar-container">
+                                <div className="progress-bar" style={{ width: `${Math.min(wordsProgress, 100)}%` }}></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="card">
+                        <h3 className="card-title">Quick Stats</h3>
+                        <div className="stats-grid">
+                            <div className="stat-card">
+                                <div className="stat-icon">✍️</div>
+                                <div className="stat-value">{totalWords.toLocaleString()}</div>
+                                <div className="stat-label">Total Words</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">✅</div>
+                                <div className="stat-value">{completedTasks}</div>
+                                <div className="stat-label">Tasks Done</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">📆</div>
+                                <div className="stat-value">{dailyLogs.length}</div>
+                                <div className="stat-label">Writing Days</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">📈</div>
+                                <div className="stat-value">
+                                    {dailyLogs.length > 0 ? Math.round(totalWords / dailyLogs.length) : 0}
+                                </div>
+                                <div className="stat-label">Avg Words/Day</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {daysRemaining > 0 && (
+                        <div className="card" style={{ background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.1), rgba(78, 205, 196, 0.1))' }}>
+                            <h3 className="card-title">💡 Smart Suggestion</h3>
+                            <p style={{ fontSize: '1.125rem', marginTop: '1rem' }}>
+                                To meet your deadline, aim for{' '}
+                                <strong style={{ color: 'var(--accent-primary)' }}>
+                                    {Math.ceil((project.wordGoal - totalWords) / daysRemaining)}
+                                </strong>
+                                {' '}words per day.
+                            </p>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Daily Tracker Component
+        function DailyTracker({ project, dailyLogs, setDailyLogs, addXP, showNotification }) {
+            const [formData, setFormData] = useState({
+                date: new Date().toISOString().split('T')[0],
+                sectionsWorked: '',
+                sectionsCompleted: 0,
+                subsectionsCompleted: 0,
+                wordsWritten: 0,
+                notes: ''
+            });
+
+            if (!project) {
+                return (
+                    <div className="empty-state">
+                        <div className="empty-icon">📝</div>
+                        <div className="empty-text">Create a project first to start logging!</div>
+                    </div>
+                );
+            }
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                
+                const newLog = {
+                    id: Date.now(),
+                    ...formData,
+                    sectionsCompleted: parseInt(formData.sectionsCompleted) || 0,
+                    subsectionsCompleted: parseInt(formData.subsectionsCompleted) || 0,
+                    wordsWritten: parseInt(formData.wordsWritten) || 0
+                };
+
+                setDailyLogs(prev => [...prev, newLog]);
+                
+                // Award XP
+                let xpGained = 50; // Base XP
+                xpGained += newLog.sectionsCompleted * 50;
+                xpGained += newLog.subsectionsCompleted * 20;
+                xpGained += Math.floor(newLog.wordsWritten / 100) * 10;
+                
+                addXP(xpGained, 'Daily log completed');
+                showNotification('Daily log saved successfully!');
+
+                // Reset form
+                setFormData({
+                    date: new Date().toISOString().split('T')[0],
+                    sectionsWorked: '',
+                    sectionsCompleted: 0,
+                    subsectionsCompleted: 0,
+                    wordsWritten: 0,
+                    notes: ''
+                });
+            };
+
+            const sortedLogs = [...dailyLogs].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            return (
+                <div>
+                    <div className="card">
+                        <h2 className="card-title">Log Today's Progress</h2>
+                        <form onSubmit={handleSubmit}>
+                            <div className="form-group">
+                                <label className="form-label">Date</label>
+                                <input 
+                                    type="date"
+                                    className="form-input"
+                                    value={formData.date}
+                                    onChange={(e) => setFormData({...formData, date: e.target.value})}
+                                    required
+                                />
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Sections Worked On</label>
+                                <input 
+                                    type="text"
+                                    className="form-input"
+                                    placeholder="e.g., Introduction, Methods"
+                                    value={formData.sectionsWorked}
+                                    onChange={(e) => setFormData({...formData, sectionsWorked: e.target.value})}
+                                />
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Sections Completed</label>
+                                <input 
+                                    type="number"
+                                    className="form-input"
+                                    min="0"
+                                    value={formData.sectionsCompleted}
+                                    onChange={(e) => setFormData({...formData, sectionsCompleted: e.target.value})}
+                                />
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Subsections Completed</label>
+                                <input 
+                                    type="number"
+                                    className="form-input"
+                                    min="0"
+                                    value={formData.subsectionsCompleted}
+                                    onChange={(e) => setFormData({...formData, subsectionsCompleted: e.target.value})}
+                                />
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Words Written</label>
+                                <input 
+                                    type="number"
+                                    className="form-input"
+                                    min="0"
+                                    value={formData.wordsWritten}
+                                    onChange={(e) => setFormData({...formData, wordsWritten: e.target.value})}
+                                />
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Notes</label>
+                                <textarea 
+                                    className="form-textarea"
+                                    placeholder="Any thoughts or observations..."
+                                    value={formData.notes}
+                                    onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                                />
+                            </div>
+
+                            <button type="submit" className="btn btn-primary btn-block">
+                                ✓ Save Daily Log
+                            </button>
+                        </form>
+                    </div>
+
+                    {sortedLogs.length > 0 && (
+                        <div className="card">
+                            <h3 className="card-title">Recent Logs</h3>
+                            {sortedLogs.map(log => (
+                                <div key={log.id} className="timeline-item">
+                                    <div className="timeline-dot">📝</div>
+                                    <div className="timeline-content">
+                                        <div className="timeline-date">
+                                            {new Date(log.date).toLocaleDateString('en-US', { 
+                                                weekday: 'short', 
+                                                month: 'short', 
+                                                day: 'numeric' 
+                                            })}
+                                        </div>
+                                        {log.sectionsWorked && (
+                                            <div className="timeline-title">{log.sectionsWorked}</div>
+                                        )}
+                                        <div className="timeline-desc">
+                                            {log.sectionsCompleted > 0 && `${log.sectionsCompleted} sections • `}
+                                            {log.subsectionsCompleted > 0 && `${log.subsectionsCompleted} subsections • `}
+                                            {log.wordsWritten > 0 && `${log.wordsWritten.toLocaleString()} words`}
+                                        </div>
+                                        {log.notes && (
+                                            <div className="timeline-desc" style={{ marginTop: '0.5rem', fontStyle: 'italic' }}>
+                                                "{log.notes}"
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Task Manager Component
+        function TaskManager({ tasks, setTasks, addXP, showNotification }) {
+            const [showForm, setShowForm] = useState(false);
+            const [formData, setFormData] = useState({
+                title: '',
+                priority: 'medium',
+                dueDate: '',
+                recurring: false
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                
+                const newTask = {
+                    id: Date.now(),
+                    ...formData,
+                    completed: false,
+                    createdAt: new Date().toISOString()
+                };
+
+                setTasks(prev => [...prev, newTask]);
+                showNotification('Task added successfully!');
+                
+                setFormData({
+                    title: '',
+                    priority: 'medium',
+                    dueDate: '',
+                    recurring: false
+                });
+                setShowForm(false);
+            };
+
+            const toggleTask = (id) => {
+                setTasks(prev => prev.map(task => {
+                    if (task.id === id) {
+                        const newCompleted = !task.completed;
+                        if (newCompleted) {
+                            addXP(30, 'Task completed');
+                        }
+                        return { ...task, completed: newCompleted };
+                    }
+                    return task;
+                }));
+            };
+
+            const deleteTask = (id) => {
+                setTasks(prev => prev.filter(task => task.id !== id));
+                showNotification('Task deleted');
+            };
+
+            const activeTasks = tasks.filter(t => !t.completed);
+            const completedTasks = tasks.filter(t => t.completed);
+
+            return (
+                <div>
+                    {!showForm ? (
+                        <button 
+                            className="btn btn-primary btn-block"
+                            onClick={() => setShowForm(true)}
+                            style={{ marginBottom: '1.5rem' }}
+                        >
+                            + Add New Task
+                        </button>
+                    ) : (
+                        <div className="card">
+                            <h3 className="card-title">New Task</h3>
+                            <form onSubmit={handleSubmit}>
+                                <div className="form-group">
+                                    <label className="form-label">Task Title</label>
+                                    <input 
+                                        type="text"
+                                        className="form-input"
+                                        placeholder="e.g., Write Section 2.1"
+                                        value={formData.title}
+                                        onChange={(e) => setFormData({...formData, title: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Priority</label>
+                                    <select 
+                                        className="form-select"
+                                        value={formData.priority}
+                                        onChange={(e) => setFormData({...formData, priority: e.target.value})}
+                                    >
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="high">High</option>
+                                    </select>
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Due Date (Optional)</label>
+                                    <input 
+                                        type="date"
+                                        className="form-input"
+                                        value={formData.dueDate}
+                                        onChange={(e) => setFormData({...formData, dueDate: e.target.value})}
+                                    />
+                                </div>
+
+                                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                                    <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                                        Add Task
+                                    </button>
+                                    <button 
+                                        type="button" 
+                                        className="btn btn-secondary"
+                                        onClick={() => setShowForm(false)}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
+
+                    {activeTasks.length > 0 && (
+                        <div className="card">
+                            <h3 className="card-title">Active Tasks ({activeTasks.length})</h3>
+                            {activeTasks.map(task => (
+                                <div key={task.id} className="task-item">
+                                    <div 
+                                        className={`task-checkbox ${task.completed ? 'checked' : ''}`}
+                                        onClick={() => toggleTask(task.id)}
+                                    >
+                                        {task.completed && '✓'}
+                                    </div>
+                                    <div className="task-content">
+                                        <div className="task-title">{task.title}</div>
+                                        <div className="task-meta">
+                                            <span className={`task-badge badge-${task.priority}`}>
+                                                {task.priority.toUpperCase()}
+                                            </span>
+                                            {task.dueDate && (
+                                                <span className="task-badge" style={{ background: 'rgba(108, 99, 255, 0.2)', color: 'var(--accent-primary)' }}>
+                                                    Due: {new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <button 
+                                        className="icon-btn"
+                                        onClick={() => deleteTask(task.id)}
+                                        style={{ marginLeft: 'auto' }}
+                                    >
+                                        🗑️
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {completedTasks.length > 0 && (
+                        <div className="card">
+                            <h3 className="card-title">Completed ({completedTasks.length})</h3>
+                            {completedTasks.map(task => (
+                                <div key={task.id} className="task-item completed">
+                                    <div 
+                                        className="task-checkbox checked"
+                                        onClick={() => toggleTask(task.id)}
+                                    >
+                                        ✓
+                                    </div>
+                                    <div className="task-content">
+                                        <div className="task-title" style={{ textDecoration: 'line-through' }}>
+                                            {task.title}
+                                        </div>
+                                    </div>
+                                    <button 
+                                        className="icon-btn"
+                                        onClick={() => deleteTask(task.id)}
+                                        style={{ marginLeft: 'auto' }}
+                                    >
+                                        🗑️
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {tasks.length === 0 && (
+                        <div className="empty-state">
+                            <div className="empty-icon">✅</div>
+                            <div className="empty-text">No tasks yet. Add your first task above!</div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Analytics Component
+        function Analytics({ project, dailyLogs, tasks }) {
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            useEffect(() => {
+                if (chartRef.current && dailyLogs.length > 0) {
+                    const ctx = chartRef.current.getContext('2d');
+                    
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+
+                    const last7Days = dailyLogs.slice(-7);
+                    const labels = last7Days.map(log => 
+                        new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                    );
+                    const data = last7Days.map(log => log.wordsWritten);
+
+                    const isDark = !document.body.classList.contains('light-mode');
+                    
+                    chartInstance.current = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Words Written',
+                                data: data,
+                                borderColor: '#6c63ff',
+                                backgroundColor: 'rgba(108, 99, 255, 0.1)',
+                                tension: 0.4,
+                                fill: true,
+                                pointRadius: 6,
+                                pointBackgroundColor: '#6c63ff',
+                                pointBorderColor: '#fff',
+                                pointBorderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'
+                                    },
+                                    ticks: {
+                                        color: isDark ? '#a8a8c0' : '#495057'
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        display: false
+                                    },
+                                    ticks: {
+                                        color: isDark ? '#a8a8c0' : '#495057'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                return () => {
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+                };
+            }, [dailyLogs]);
+
+            if (!project) {
+                return (
+                    <div className="empty-state">
+                        <div className="empty-icon">📊</div>
+                        <div className="empty-text">Create a project to see analytics!</div>
+                    </div>
+                );
+            }
+
+            const totalWords = dailyLogs.reduce((sum, log) => sum + log.wordsWritten, 0);
+            const avgWordsPerDay = dailyLogs.length > 0 ? Math.round(totalWords / dailyLogs.length) : 0;
+            const completionRate = Math.round((project.completedSections / project.totalSections) * 100);
+            
+            // Find most productive day
+            const dayWords = {};
+            dailyLogs.forEach(log => {
+                const day = new Date(log.date).toLocaleDateString('en-US', { weekday: 'long' });
+                dayWords[day] = (dayWords[day] || 0) + log.wordsWritten;
+            });
+            const mostProductiveDay = Object.keys(dayWords).length > 0 
+                ? Object.keys(dayWords).reduce((a, b) => dayWords[a] > dayWords[b] ? a : b)
+                : 'N/A';
+
+            return (
+                <div>
+                    <div className="card">
+                        <h2 className="card-title">Writing Analytics</h2>
+                        
+                        <div className="stats-grid">
+                            <div className="stat-card">
+                                <div className="stat-icon">📊</div>
+                                <div className="stat-value">{avgWordsPerDay}</div>
+                                <div className="stat-label">Avg Words/Day</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">🎯</div>
+                                <div className="stat-value">{completionRate}%</div>
+                                <div className="stat-label">Complete</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">📅</div>
+                                <div className="stat-value">{mostProductiveDay}</div>
+                                <div className="stat-label">Best Day</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-icon">✅</div>
+                                <div className="stat-value">
+                                    {tasks.filter(t => t.completed).length}/{tasks.length}
+                                </div>
+                                <div className="stat-label">Tasks Done</div>
+                            </div>
+                        </div>
+
+                        {dailyLogs.length > 0 && (
+                            <div>
+                                <h3 className="card-title" style={{ marginTop: '1.5rem', marginBottom: '1rem' }}>
+                                    Weekly Progress
+                                </h3>
+                                <div className="chart-container">
+                                    <canvas ref={chartRef}></canvas>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {dailyLogs.length > 0 && (
+                        <div className="card">
+                            <h3 className="card-title">Insights</h3>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                <div style={{ padding: '1rem', background: 'var(--bg-tertiary)', borderRadius: '12px' }}>
+                                    <div style={{ fontFamily: 'IBM Plex Mono', fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                                        TOTAL OUTPUT
+                                    </div>
+                                    <div style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--accent-primary)' }}>
+                                        {totalWords.toLocaleString()} words written
+                                    </div>
+                                </div>
+                                
+                                <div style={{ padding: '1rem', background: 'var(--bg-tertiary)', borderRadius: '12px' }}>
+                                    <div style={{ fontFamily: 'IBM Plex Mono', fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                                        CONSISTENCY
+                                    </div>
+                                    <div style={{ fontSize: '1.125rem', color: 'var(--text-primary)' }}>
+                                        {dailyLogs.length} writing sessions recorded
+                                    </div>
+                                </div>
+
+                                {project.wordGoal - totalWords > 0 && (
+                                    <div style={{ padding: '1rem', background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.1), rgba(78, 205, 196, 0.1))', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                                        <div style={{ fontFamily: 'IBM Plex Mono', fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                                            REMAINING
+                                        </div>
+                                        <div style={{ fontSize: '1.125rem', color: 'var(--text-primary)' }}>
+                                            {(project.wordGoal - totalWords).toLocaleString()} words to reach your goal
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Achievements Component
+        function Achievements({ achievements, level, xp }) {
+            const unlockedCount = achievements.filter(a => a.unlocked).length;
+            const xpInLevel = xp % 500;
+
+            return (
+                <div>
+                    <div className="card">
+                        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+                            <div className="level-badge" style={{ marginBottom: '1rem' }}>
+                                <span style={{ fontSize: '2rem' }}>⭐</span>
+                                <div>
+                                    <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>LEVEL</div>
+                                    <div style={{ fontSize: '1.5rem', fontWeight: '700' }}>{level}</div>
+                                </div>
+                            </div>
+                            
+                            <div className="progress-container">
+                                <div className="progress-header">
+                                    <span className="progress-label">Level Progress</span>
+                                    <span className="progress-value">{xpInLevel} / 500 XP</span>
+                                </div>
+                                <div className="progress-bar-container" style={{ height: '16px' }}>
+                                    <div className="progress-bar" style={{ width: `${(xpInLevel / 500) * 100}%` }}></div>
+                                </div>
+                            </div>
+
+                            <div style={{ marginTop: '1rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                                Total XP: <strong style={{ color: 'var(--accent-primary)' }}>{xp}</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="card">
+                        <h2 className="card-title">
+                            Achievements ({unlockedCount}/{achievements.length})
+                        </h2>
+                        
+                        <div className="achievement-grid">
+                            {achievements.map(achievement => (
+                                <div 
+                                    key={achievement.id}
+                                    className={`achievement-card ${achievement.unlocked ? 'unlocked' : ''}`}
+                                >
+                                    <div className="achievement-icon">{achievement.icon}</div>
+                                    <div className="achievement-title">{achievement.title}</div>
+                                    <div className="achievement-desc">{achievement.desc}</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="card" style={{ background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.1), rgba(78, 205, 196, 0.1))' }}>
+                        <h3 className="card-title">🎮 How to Earn XP</h3>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Daily log entry</span>
+                                <span className="task-badge" style={{ background: 'var(--accent-primary)', color: 'white' }}>+50 XP</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Complete section</span>
+                                <span className="task-badge" style={{ background: 'var(--accent-primary)', color: 'white' }}>+50 XP</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Complete subsection</span>
+                                <span className="task-badge" style={{ background: 'var(--accent-primary)', color: 'white' }}>+20 XP</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Complete task</span>
+                                <span className="task-badge" style={{ background: 'var(--accent-primary)', color: 'white' }}>+30 XP</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Write 100 words</span>
+                                <span className="task-badge" style={{ background: 'var(--accent-primary)', color: 'white' }}>+10 XP</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span>Unlock achievement</span>
+                                <span className="task-badge" style={{ background: 'var(--accent-gold)', color: 'white' }}>+100 XP</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Modal Component
+        function Modal({ type, onClose, project, setProject, showNotification }) {
+            const [formData, setFormData] = useState(project || {
+                title: '',
+                startDate: new Date().toISOString().split('T')[0],
+                targetDate: '',
+                totalSections: 0,
+                totalSubsections: 0,
+                wordGoal: 0,
+                completedSections: 0,
+                completedSubsections: 0
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                
+                const projectData = {
+                    ...formData,
+                    totalSections: parseInt(formData.totalSections) || 0,
+                    totalSubsections: parseInt(formData.totalSubsections) || 0,
+                    wordGoal: parseInt(formData.wordGoal) || 0,
+                    completedSections: parseInt(formData.completedSections) || 0,
+                    completedSubsections: parseInt(formData.completedSubsections) || 0
+                };
+
+                setProject(projectData);
+                showNotification(project ? 'Project updated!' : 'Project created!');
+                onClose();
+            };
+
+            return (
+                <div className="modal-overlay" onClick={onClose}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="modal-title">
+                                {project ? 'Edit Project' : 'Create New Project'}
+                            </h2>
+                            <button className="modal-close" onClick={onClose}>×</button>
+                        </div>
+                        <div className="modal-body">
+                            <form onSubmit={handleSubmit}>
+                                <div className="form-group">
+                                    <label className="form-label">Review Title</label>
+                                    <input 
+                                        type="text"
+                                        className="form-input"
+                                        placeholder="e.g., Systematic Review of Machine Learning in Healthcare"
+                                        value={formData.title}
+                                        onChange={(e) => setFormData({...formData, title: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Start Date</label>
+                                    <input 
+                                        type="date"
+                                        className="form-input"
+                                        value={formData.startDate}
+                                        onChange={(e) => setFormData({...formData, startDate: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Target Submission Date</label>
+                                    <input 
+                                        type="date"
+                                        className="form-input"
+                                        value={formData.targetDate}
+                                        onChange={(e) => setFormData({...formData, targetDate: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Total Sections</label>
+                                    <input 
+                                        type="number"
+                                        className="form-input"
+                                        min="1"
+                                        value={formData.totalSections}
+                                        onChange={(e) => setFormData({...formData, totalSections: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Total Subsections</label>
+                                    <input 
+                                        type="number"
+                                        className="form-input"
+                                        min="0"
+                                        value={formData.totalSubsections}
+                                        onChange={(e) => setFormData({...formData, totalSubsections: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="form-label">Word Count Goal</label>
+                                    <input 
+                                        type="number"
+                                        className="form-input"
+                                        min="100"
+                                        step="100"
+                                        value={formData.wordGoal}
+                                        onChange={(e) => setFormData({...formData, wordGoal: e.target.value})}
+                                        required
+                                    />
+                                </div>
+
+                                {project && (
+                                    <>
+                                        <div className="form-group">
+                                            <label className="form-label">Completed Sections</label>
+                                            <input 
+                                                type="number"
+                                                className="form-input"
+                                                min="0"
+                                                max={formData.totalSections}
+                                                value={formData.completedSections}
+                                                onChange={(e) => setFormData({...formData, completedSections: e.target.value})}
+                                            />
+                                        </div>
+
+                                        <div className="form-group">
+                                            <label className="form-label">Completed Subsections</label>
+                                            <input 
+                                                type="number"
+                                                className="form-input"
+                                                min="0"
+                                                max={formData.totalSubsections}
+                                                value={formData.completedSubsections}
+                                                onChange={(e) => setFormData({...formData, completedSubsections: e.target.value})}
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
+                                <button type="submit" className="btn btn-primary btn-block">
+                                    {project ? 'Update Project' : 'Create Project'}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render App
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
